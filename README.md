@@ -2,7 +2,8 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 
-Scaffold a new Next.js 16 app prewired for Based CMS.
+Scaffold a new Next.js 16 app prewired for Based CMS. Requires Node 20 or
+newer (the CLI exits with a message on older versions).
 
 ## Usage
 
@@ -36,12 +37,15 @@ if the target exists and is not empty it exits and asks for another name.
 | `--key <key>` | API key (`BASED_CMS_KEY`) — skips the setup prompt |
 | `--skip-setup` | Skip the CMS connection step entirely |
 | `--install` | Run the package manager install after scaffolding |
-| `--local` | Point `@based-cms/client` at a sibling `client/` checkout (for developing the SDK itself) |
+| `--local` | Point `@based-cms/client` at a sibling `client/` checkout (for developing the SDK itself). The checkout must be built first (`pnpm build` in `client/`) — the CLI warns if `dist/` is missing |
 | `-y`, `--yes` | Accept defaults and never prompt |
 | `-h`, `--help` | Show help |
 | `-v`, `--version` | Print the CLI version |
 
 Flags and the project name can appear in any order; `--flag=value` also works.
+
+`--key` (and the prompted key) must start with `bcms_test-` or `bcms_live-`;
+anything else is rejected before scaffolding.
 
 ## Non-interactive usage
 
