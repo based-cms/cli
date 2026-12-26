@@ -1,6 +1,6 @@
 {
   "name": "@based-cms/get-started",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Scaffold a new Based CMS client project",
   "license": "MIT",
   "author": "Based CMS",
@@ -30,7 +30,7 @@
     "LICENSE"
   ],
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20"
   },
   "scripts": {
     "build": "tsup",
@@ -45,6 +45,7 @@
     "prompts": "^2.4.2"
   },
   "devDependencies": {
+    "@types/node": "^24",
     "@types/prompts": "^2.4.9",
     "tsup": "^8.5.0",
     "typescript": "^5.9.3",

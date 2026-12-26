@@ -5,9 +5,11 @@ import prompts from 'prompts'
 import pc from 'picocolors'
 import {
   buildEnvLocal,
+  checkNodeVersion,
   detectPackageManager,
   parseArgs,
   substituteTemplateVars,
+  validateKey,
   validateProjectName,
   type PackageManager,
 } from './lib'
@@ -105,6 +107,9 @@ function fail(message: string): never {
 }
 
 async function main() {
+  const nodeProblem = checkNodeVersion(process.versions.node)
+  if (nodeProblem) fail(nodeProblem)
+
   const args = parseArgs(process.argv.slice(2))
 
   if (args.help) {
@@ -179,6 +184,10 @@ async function main() {
 
   let slug = args.slug
   let key = args.key
+  if (key !== undefined) {
+    const problem = validateKey(key)
+    if (problem) fail(`Invalid --key: ${problem}`)
+  }
 
   const setupResolved = args.skipSetup || (slug !== undefined && key !== undefined)
   // Exactly one of --slug/--key was given — the user intends to connect,
@@ -240,7 +249,7 @@ async function main() {
           type: key === undefined ? 'text' : null,
           name: 'key',
           message: 'Key (BASED_CMS_KEY):',
-          validate: (v: string) => (v.trim().length > 0 ? true : 'Key cannot be empty'),
+          validate: (v: string) => validateKey(v.trim()) ?? true,
         },
       ])
       if ((slug === undefined && !answers.slug) || (key === undefined && !answers.key)) {
@@ -274,6 +283,7 @@ async function main() {
             type: 'text',
             name: 'key',
             message: 'Key (or Enter to skip):',
+            validate: (v: string) => (v.trim() ? (validateKey(v.trim()) ?? true) : true),
           },
         ])
         if (answers.slug && (answers.slug as string).trim()) {
@@ -308,17 +318,17 @@ async function main() {
     }
   }
 
+  // Only a directory WE create may be removed on failure — a pre-existing
+  // (empty) one is left untouched no matter what.
+  const createdByUs = !fs.existsSync(targetDir)
+
   console.log()
   console.log(`  ${pc.green('Scaffolding')} ${pc.bold(projectName)}...`)
-  fs.cpSync(templateDir, targetDir, { recursive: true })
-
-  processTemplateFiles(targetDir, { projectName })
-  renameTmplFiles(targetDir)
-
-  // Rename _gitignore → .gitignore
-  const gitignoreSrc = path.join(targetDir, '_gitignore')
-  if (fs.existsSync(gitignoreSrc)) {
-    fs.renameSync(gitignoreSrc, path.join(targetDir, '.gitignore'))
+  try {
+    scaffold(templateDir, targetDir, projectName)
+  } catch (err) {
+    if (createdByUs) fs.rmSync(targetDir, { recursive: true, force: true })
+    throw err
   }
 
   // --local: rewrite the @based-cms/client dependency to a file: path pointing
@@ -326,6 +336,11 @@ async function main() {
   if (args.local) {
     const clientDir = path.join(__dirname, '..', '..', 'client')
     if (fs.existsSync(clientDir)) {
+      if (!fs.existsSync(path.join(clientDir, 'dist', 'index.js'))) {
+        console.log(
+          `  ${pc.yellow('Warning:')} client is not built — run ${pc.cyan('pnpm build')} in ${pc.dim(clientDir)} before installing.`
+        )
+      }
       const pkgJsonPath = path.join(targetDir, 'package.json')
       const pkgJson = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf-8')) as {
         dependencies: Record<string, string>
@@ -389,6 +404,19 @@ async function main() {
   console.log()
 }
 
+function scaffold(templateDir: string, targetDir: string, projectName: string) {
+  fs.cpSync(templateDir, targetDir, { recursive: true })
+  processTemplateFiles(targetDir, { projectName })
+  renameTmplFiles(targetDir)
+
+  // npm drops .gitignore from published packages, so the template ships
+  // _gitignore and it is renamed here.
+  const gitignoreSrc = path.join(targetDir, '_gitignore')
+  if (fs.existsSync(gitignoreSrc)) {
+    fs.renameSync(gitignoreSrc, path.join(targetDir, '.gitignore'))
+  }
+}
+
 function processTemplateFiles(dir: string, vars: { projectName: string }) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const fullPath = path.join(dir, entry.name)
@@ -415,7 +443,12 @@ function renameTmplFiles(dir: string) {
   }
 }
 
-main().catch((err) => {
-  console.error(err)
+main().catch((err: unknown) => {
+  if (process.env.DEBUG) {
+    console.error(err)
+  } else {
+    console.error(pc.red(err instanceof Error ? err.message : String(err)))
+    console.error(pc.dim('Set DEBUG=1 for a stack trace.'))
+  }
   process.exit(1)
 })

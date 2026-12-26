@@ -1,9 +1,13 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   buildEnvLocal,
+  checkNodeVersion,
   detectPackageManager,
   parseArgs,
   substituteTemplateVars,
+  validateKey,
   validateProjectName,
 } from './lib'
 
@@ -168,5 +172,54 @@ describe('buildEnvLocal', () => {
   it('leaves missing values empty', () => {
     expect(buildEnvLocal(undefined, 'k')).toBe('BASED_CMS_SLUG=\nBASED_CMS_KEY=k\n')
     expect(buildEnvLocal('s', undefined)).toBe('BASED_CMS_SLUG=s\nBASED_CMS_KEY=\n')
+  })
+})
+
+describe('validateKey', () => {
+  it('accepts test and live keys', () => {
+    expect(validateKey('bcms_test-abc')).toBeNull()
+    expect(validateKey('bcms_live-abc')).toBeNull()
+  })
+
+  it('rejects empty keys', () => {
+    expect(validateKey('')).not.toBeNull()
+    expect(validateKey('   ')).not.toBeNull()
+  })
+
+  it('rejects wrong prefixes and envs', () => {
+    expect(validateKey('abc')).not.toBeNull()
+    expect(validateKey('bcms_prod-abc')).not.toBeNull()
+    expect(validateKey('bcms_test_abc')).not.toBeNull()
+    expect(validateKey('BCMS_TEST-abc')).not.toBeNull()
+  })
+})
+
+describe('checkNodeVersion', () => {
+  it('accepts 20 and newer', () => {
+    expect(checkNodeVersion('20.0.0')).toBeNull()
+    expect(checkNodeVersion('22.11.0')).toBeNull()
+  })
+
+  it('rejects older majors with the version in the message', () => {
+    expect(checkNodeVersion('18.19.0')).toContain('18.19.0')
+    expect(checkNodeVersion('16.0.0')).not.toBeNull()
+  })
+})
+
+describe('template @based-cms/client pin', () => {
+  it('matches the CLI major.minor', () => {
+    const root = path.join(__dirname, '..')
+    const cli = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf-8')) as {
+      version: string
+    }
+    const tmpl = JSON.parse(
+      fs.readFileSync(path.join(root, 'templates', 'nextjs', 'package.json.tmpl'), 'utf-8')
+    ) as { dependencies: Record<string, string> }
+    const pin = tmpl.dependencies['@based-cms/client'] ?? ''
+    const majorMinor = (v: string) => v.replace(/^[\^~]/, '').split('.').slice(0, 2).join('.')
+    expect(
+      majorMinor(pin),
+      `templates/nextjs/package.json.tmpl pins @based-cms/client at "${pin}" but the CLI is ${cli.version} — bump both together`
+    ).toBe(majorMinor(cli.version))
   })
 })

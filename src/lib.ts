@@ -183,3 +183,38 @@ export function detectPackageManager(userAgent: string | undefined): PackageMana
 export function buildEnvLocal(slug: string | undefined, key: string | undefined): string {
   return [`BASED_CMS_SLUG=${slug ?? ''}`, `BASED_CMS_KEY=${key ?? ''}`].join('\n') + '\n'
 }
+
+// ─── Key validation ──────────────────────────────────────────────────────────
+
+/**
+ * BASED_CMS_KEY shape: `bcms_<test|live>-<payload>` (see client/src/token.ts).
+ * Only the prefix is checked here — the payload is decoded by the SDK.
+ */
+export const KEY_RE = /^bcms_(test|live)-/
+
+/**
+ * Returns `null` when the key looks valid, otherwise a human-readable reason.
+ */
+export function validateKey(key: string): string | null {
+  if (!key.trim()) {
+    return 'Key cannot be empty.'
+  }
+  if (!KEY_RE.test(key)) {
+    return 'Key must start with "bcms_test-" or "bcms_live-" — copy it from the CMS dashboard (Project Settings).'
+  }
+  return null
+}
+
+// ─── Node version check ──────────────────────────────────────────────────────
+
+export const MIN_NODE_MAJOR = 20
+
+/**
+ * Returns `null` when `version` (e.g. "20.11.0") satisfies MIN_NODE_MAJOR,
+ * otherwise a message explaining the requirement.
+ */
+export function checkNodeVersion(version: string): string | null {
+  const major = Number.parseInt(version.split('.')[0] ?? '', 10)
+  if (Number.isNaN(major) || major >= MIN_NODE_MAJOR) return null
+  return `Node ${MIN_NODE_MAJOR}+ is required (found ${version}). Next.js 16 does not run on older versions.`
+}
