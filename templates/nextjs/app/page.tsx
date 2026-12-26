@@ -1,18 +1,31 @@
-'use client'
+import { getCMS } from '@/lib/cms'
+import { heroSection } from '@/lib/sections'
+import { LiveTeam } from '@/components/live-team'
+import { SetupRequired } from '@/components/setup-required'
 
-import { useSection } from '@based-cms/client/react'
-import { heroSection, teamSection } from '@/lib/sections'
+// The hero is fetched on the server (prerendered at build, refreshed at most
+// every 60s) — no client-side loading state, and the content is in the HTML
+// for crawlers. Use `export const dynamic = 'force-dynamic'` instead for
+// per-request rendering.
+export const revalidate = 60
 
-export default function Home() {
-  const hero = useSection(heroSection)
-  const team = useSection(teamSection)
+export default async function Home() {
+  const cms = getCMS()
+
+  // The root layout already shows this page when the env isn't configured;
+  // this keeps the page itself safe to render (and type-check) standalone.
+  if (!cms) {
+    const hasSlug = Boolean(process.env.BASED_CMS_SLUG)
+    const hasKey = Boolean(process.env.BASED_CMS_KEY)
+    return <SetupRequired hasSlug={hasSlug} hasKey={hasKey} keyInvalid={hasSlug && hasKey} />
+  }
+
+  // Server-rendered: typed as InferSectionType<typeof heroSection>[]
+  const hero = await cms.getSection(heroSection)
 
   return (
     <main style={{ maxWidth: 800, margin: '0 auto', padding: '2rem' }}>
-      {/* Hero section */}
-      {hero === undefined ? (
-        <p>Loading hero...</p>
-      ) : hero.length === 0 ? (
+      {hero.length === 0 ? (
         <section style={{ textAlign: 'center', padding: '4rem 0' }}>
           <h1>Welcome</h1>
           <p style={{ color: '#666' }}>
@@ -53,61 +66,8 @@ export default function Home() {
         ))
       )}
 
-      {/* Team section */}
-      <section style={{ padding: '2rem 0' }}>
-        <h2>Team</h2>
-        {team === undefined ? (
-          <p>Loading team...</p>
-        ) : team.length === 0 ? (
-          <p style={{ color: '#666' }}>
-            Add team members in the CMS dashboard.
-          </p>
-        ) : (
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))',
-              gap: '1.5rem',
-              marginTop: '1rem',
-            }}
-          >
-            {[...team]
-              .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-              .map((member, i) => (
-                <div
-                  key={i}
-                  style={{
-                    border: '1px solid #eee',
-                    borderRadius: 8,
-                    padding: '1rem',
-                    textAlign: 'center',
-                  }}
-                >
-                  {member.image && (
-                    <img
-                      src={member.image}
-                      alt={member.name}
-                      style={{
-                        width: 80,
-                        height: 80,
-                        borderRadius: '50%',
-                        objectFit: 'cover',
-                        margin: '0 auto 0.5rem',
-                      }}
-                    />
-                  )}
-                  <h3 style={{ margin: 0 }}>{member.name}</h3>
-                  <p style={{ margin: '0.25rem 0', color: '#666', fontSize: 14 }}>
-                    {member.role}
-                  </p>
-                  {member.bio && (
-                    <p style={{ fontSize: 13, color: '#888' }}>{member.bio}</p>
-                  )}
-                </div>
-              ))}
-          </div>
-        )}
-      </section>
+      {/* Realtime: updates in the browser as soon as content changes in the CMS */}
+      <LiveTeam />
     </main>
   )
 }

@@ -1,9 +1,6 @@
-# pnpm-only (npm/yarn ignore this file): approve the build scripts of
-# esbuild (via convex) and sharp (via next) so `pnpm install` exits cleanly
-# instead of failing with ERR_PNPM_IGNORED_BUILDS.
+# pnpm-only (npm/yarn ignore this file). pnpm 10+ refuses to run dependency
+# build scripts unless approved, and this file is the only place pnpm reads
+# the approval from. esbuild is pulled in by convex, sharp by next.
 allowBuilds:
   esbuild: true
   sharp: true
-onlyBuiltDependencies:
-  - esbuild
-  - sharp
